@@ -151,6 +151,8 @@ document.addEventListener("click",e=>{
   if((d.tab==="points"||d.go==="points")&&S.tab!=="points"){TODAY=iso(new Date());openPoints(TODAY)}
   if(d.tab){S.tab=d.tab;S.player=null;render();scrollTo(0,0);return}
   if(d.go){S.player=null;S.tab=d.go;if(d.mode)S.setMode=d.mode;if(d.pick&&!S.doms.includes(d.pick))S.doms=[...S.doms,d.pick];render();scrollTo(0,0);return}
+  if(d.set==="mlist"){const one=!COMBOS.some(c=>comboName(c)===d.val);S.mlist=one?null:d.val;if(one)S.grp=d.val;
+    try{localStorage.setItem("tt-mlist",S.mlist||"");if(one)localStorage.setItem("tt-grp",d.val)}catch(_){}render();return}
   if(d.set){S[d.set]=d.val;if(d.set==="grp"){try{localStorage.setItem("tt-grp",d.val)}catch(_){}}render();return}
   if(d.dom){const x=d.dom;S.doms=S.doms.includes(x)?S.doms.filter(y=>y!==x):[...S.doms,x];render();return}
   if(d.player){S.player=d.player;render();scrollTo(0,0);return}
@@ -167,7 +169,7 @@ document.addEventListener("click",e=>{
   if(a==="install"){if(installEvt){installEvt.prompt();installEvt.userChoice.finally(()=>{installEvt=null;render()})}return}
   if(a==="focusadd"){const n=document.getElementById("newact");if(n){n.focus();n.scrollIntoView({block:"center"})}return}
   if(a==="preview"){if(S.dlp){S.player=S.dlp;S.period=S.dlPeriod;render();scrollTo(0,0)}return}
-  if(a==="addsp"){specials();dayOf(S.date).specials.push({id:"s"+uid(),name:"",max:null,g:curGrp()});render();const ins=document.querySelectorAll("[data-spname]");if(ins.length)ins[ins.length-1].focus();return}
+  if(a==="addsp"){specials();dayOf(S.date).specials.push({id:"s"+uid(),name:"",max:null,g:curList()});render();const ins=document.querySelectorAll("[data-spname]");if(ins.length)ins[ins.length-1].focus();return}
   if(a==="counts"){const x=S.setDom;CFG.nototal=counts(x)?[...CFG.nototal,x]:CFG.nototal.filter(y=>y!==x);bump();saveCfg();render();return}
   if(a==="addact"){const n=S.newAct.trim(),m=parseInt(S.newMax,10);if(!n)return toast("Type the activity name.");
     (CFG.acts[S.setDom]=CFG.acts[S.setDom]||[]).push({id:"a"+uid(),name:n,max:isNaN(m)?null:m});S.newAct="";S.newMax="";saveCfg();toast(`Added ${n} to ${S.setDom}.`);render();return}
