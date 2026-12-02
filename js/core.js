@@ -47,24 +47,35 @@ const inGrp=g=>active().filter(p=>grpOf(p)===g);
 // the group on screen: shared by Home, Mark Points and the Leaderboard, remembered on this device
 // (left alone while the player list is still loading, so the remembered group survives opening the app)
 function curGrp(){const gs=groups();if(gs.length&&!gs.includes(S.grp))S.grp=gs[0];return S.grp}
+// Mark Points can also open a combined list of groups that train together. Only for marking:
+// Home, the leaderboard, ranks and report cards always stay one group at a time.
+const COMBOS=[["GROUP 2","GROUP 3"]];
+const comboName=gs=>gs.join(" + ");
+const markLists=()=>{const gs=groups();return [...gs,...COMBOS.filter(c=>c.every(x=>gs.includes(x))).map(comboName)]};
+const listGroups=L=>COMBOS.find(c=>comboName(c)===L)||[L];
+const listPlayers=L=>{const gs=listGroups(L);return active().filter(p=>gs.includes(grpOf(p)))};
+// the list on Mark Points: a remembered combined list while it still exists, otherwise the shared group
+function curList(){return S.mlist&&markLists().includes(S.mlist)?S.mlist:curGrp()}
 
 // ---------- day sheets ----------
 const dayOf=date=>(DAYS[date]=DAYS[date]||{date,marks:{},specials:[]});
 // Special challenges belong to one group on one date (morning and evening groups can do different ones).
-// day.specials is one flat list; each challenge carries its group in "g". Older days saved before this have
-// challenges with no group, shared by every group: spOf falls back to those until a group makes its own list.
-const spOf=(day,g)=>{const all=day.specials||[],own=all.filter(s=>s.g===g);return own.length?own:all.filter(s=>!s.g)};
-function specials(date=S.date,g=curGrp()){
+// day.specials is one flat list; each challenge carries its group (or combined list) in "g". Older days saved
+// before this have challenges with no group, shared by every group: spOf falls back to those until a group makes its own list.
+// A combined list has its own challenges; each of its groups also shows them, since those players took part.
+const spFor=(s,L)=>!!s.g&&(s.g===L||(listGroups(L).length===1&&listGroups(s.g).includes(L)));
+const spOf=(day,g)=>{const all=day.specials||[],own=all.filter(s=>spFor(s,g));return own.length?own:all.filter(s=>!s.g)};
+function specials(date=S.date,g=curList()){
   const d=dayOf(date);d.specials=d.specials||[];
-  if(!d.specials.some(s=>s.g===g)){
+  if(!d.specials.some(s=>spFor(s,g))){
     // first time this group opens the date: copy any shared challenges under new ids for this group only,
     // and move this group's points onto the copies, so renaming or removing one leaves other groups alone
-    const shared=d.specials.filter(s=>!s.g),ids=new Set(inGrp(g).map(p=>p.id)),m=(d.marks||{}).Special||{};
+    const shared=d.specials.filter(s=>!s.g),ids=new Set(listPlayers(g).map(p=>p.id)),m=(d.marks||{}).Special||{};
     shared.forEach(s=>{const id="s"+uid();d.specials.push({id,name:s.name,max:s.max,g});
       Object.keys(m).forEach(pid=>{const r=m[pid];if(ids.has(pid)&&r&&r[s.id]!=null){r[id]=r[s.id];delete r[s.id]}})});
     if(shared.length){bump();queueDay(date,300)}else d.specials.push({id:"s"+uid(),name:"",max:null,g});
   }
-  return d.specials.filter(s=>s.g===g);
+  return d.specials.filter(s=>spFor(s,g));
 }
 const acts=(dom,date=S.date)=>dom==="Special"?specials(date):(CFG.acts[dom]||[]);
 const sumRow=r=>Object.values(r||{}).reduce((a,v)=>a+(+v||0),0);

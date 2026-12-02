@@ -76,7 +76,7 @@ const LIBS = { 'jspdf.umd.min.js': 'jspdf/dist/jspdf.umd.min.js', 'jspdf.plugin.
   await shot('2-home');
 
   await pg.click('nav [data-tab=points]'); await wait(200);
-  await pg.click('[data-set=grp][data-val="GROUP 2"]'); await wait(100);
+  await pg.click('[data-set=mlist][data-val="GROUP 2"]'); await wait(100);
   ok((await pg.$$('tbody tr')).length === 3, 'group picker shows only that group\'s active players');
   await pg.click('[data-dom=Flexibility]'); await pg.click('[data-dom=Special]');
   await pg.fill('[data-spname]', 'Weak foot passes'); await pg.press('[data-spname]', 'Tab'); await wait(400);
@@ -94,7 +94,7 @@ const LIBS = { 'jspdf.umd.min.js': 'jspdf/dist/jspdf.umd.min.js', 'jspdf.plugin.
 
   // special challenges belong to one group: naming GROUP 1's challenge leaves GROUP 2's name and points alone
   const g2before = await pg.evaluate(() => ({ names: specials(TODAY, 'GROUP 2').map(s => s.name).join(), pts: inGrp('GROUP 2').map(p => sumRow((dayOf(TODAY).marks.Special || {})[p.id])).join() }));
-  await pg.click('[data-set=grp][data-val="GROUP 1"]'); await wait(200);
+  await pg.click('[data-set=mlist][data-val="GROUP 1"]'); await wait(200);
   ok(await pg.inputValue('[data-spname]') === '', 'another group opens the same date with its own empty challenge');
   await pg.click('[data-act=addsp]'); await wait(200);
   ok((await pg.$$('[data-spname]')).length === 2 && await pg.evaluate(() => document.activeElement.dataset.spname != null), 'Add another special challenge adds a second challenge box');
@@ -112,7 +112,7 @@ const LIBS = { 'jspdf.umd.min.js': 'jspdf/dist/jspdf.umd.min.js', 'jspdf.plugin.
   const lg = await pg.evaluate(({ dt, a, b }) => { const d = DAYS[dt], m = d.marks.Special;
     return { g1: spOf(d, 'GROUP 1').map(s => s.name).join(), g2: spOf(d, 'GROUP 2').map(s => s.name).join(), a: m[a].L1, b: sumRow(m[b]), bOld: m[b].L1 }; }, legacy);
   ok(lg.g1 === 'Morning drill' && lg.g2 === 'Evening drill' && lg.a === 5 && lg.b === 7 && lg.bOld === undefined, 'an older shared challenge splits per group when renamed, and both groups keep their points ' + JSON.stringify(lg));
-  await pg.evaluate(() => { openPoints(TODAY); render(); }); await pg.click('[data-set=grp][data-val="GROUP 1"]'); await pg.click('[data-set=grp][data-val="GROUP 2"]'); await wait(1500);
+  await pg.evaluate(() => { openPoints(TODAY); render(); }); await pg.click('[data-set=mlist][data-val="GROUP 1"]'); await pg.click('[data-set=mlist][data-val="GROUP 2"]'); await wait(1500);
   const pv = data.getSheetByName('Points').rows.filter(r => String(r[0]).replace("'", '') === today && r[1] === 'Special').map(r => r[2] + '|' + r[6]);
   ok(pv.some(x => x === 'Weak foot passes|GROUP 2') && !pv.some(x => x.startsWith('Evening rondo|GROUP 2')), 'Points tab names each group\'s own challenge ' + JSON.stringify([...new Set(pv)]));
 
@@ -224,6 +224,24 @@ const LIBS = { 'jspdf.umd.min.js': 'jspdf/dist/jspdf.umd.min.js', 'jspdf.plugin.
   await pg.evaluate(() => scrollTo(0, document.querySelector('.sheet').getBoundingClientRect().top + scrollY - 70)); await wait(200);
   await pg.screenshot({ path: path.join(SHOTS, '3b-points-frozen.png') });
   await pg.setViewportSize({ width: 1366, height: 900 }); await wait(300); await box.focus(); await shot('9-desktop-points-frozen'); await pg.setViewportSize({ width: 390, height: 844 });
+  // combined marking list: GROUP 2 + GROUP 3 can be marked together on Mark Points, while the leaderboard keeps them apart
+  await pg.evaluate(() => { for (let i = 0; i < 3; i++) PLAYERS.push({ id: 'g3-' + i, name: 'Third Player' + i, group: 'GROUP 3', ag: 'U14' }); bump(); S.grp = 'GROUP 2'; S.mlist = null; S.tab = 'points'; S.player = null; S.doms = ['Daily', 'Special']; render(); });
+  await wait(300);
+  await pg.click('[data-set=mlist][data-val="GROUP 2 + GROUP 3"]'); await wait(300);
+  const cb = await pg.evaluate(() => ({ rows: [...new Set([...document.querySelectorAll('input[data-cell]')].map(i => i.dataset.cell.split('|')[1]))].map(id => grpOf(pById(id))),
+    size: inGrp('GROUP 2').length + inGrp('GROUP 3').length, grp: S.grp }));
+  ok(cb.rows.length === cb.size && cb.rows.includes('GROUP 2') && cb.rows.includes('GROUP 3') && cb.grp === 'GROUP 2', 'Mark Points can show GROUP 2 and GROUP 3 together in one list ' + JSON.stringify(cb));
+  await pg.fill('[data-spname]', 'Joint relay'); await pg.press('[data-spname]', 'Tab'); await wait(300);
+  await pg.evaluate(() => { scrollTo(0, 0); const c = document.querySelector('[data-set=mlist][aria-pressed=true]'); c.parentElement.scrollLeft = c.offsetLeft - 60; }); await pg.screenshot({ path: path.join(SHOTS, '3c-points-combined.png') });
+  const sp = await pg.evaluate(() => { const d = dayOf(TODAY); return { g2: spOf(d, 'GROUP 2').map(s => s.name), g3: spOf(d, 'GROUP 3').map(s => s.name), g1: spOf(d, 'GROUP 1').map(s => s.name) }; });
+  ok(sp.g2.includes('Joint relay') && sp.g3.includes('Joint relay') && !sp.g1.includes('Joint relay'), 'a challenge set on the combined list belongs to both of its groups only ' + JSON.stringify(sp));
+  await pg.click('nav.tabs [data-tab=rank]'); await wait(300);
+  const lb = await pg.evaluate(() => ({ chips: [...document.querySelectorAll('[data-set=grp]')].map(b => b.dataset.val), shown: [...new Set([...document.querySelectorAll('.podium [data-player], .ranks [data-player]')].map(b => grpOf(pById(b.dataset.player))))] }));
+  ok(!lb.chips.some(c => c.includes('+')) && lb.shown.length === 1, 'the leaderboard still ranks GROUP 2 and GROUP 3 separately ' + JSON.stringify(lb));
+  await pg.click('nav.tabs [data-tab=points]'); await wait(300);
+  ok(await pg.evaluate(() => curList()) === 'GROUP 2 + GROUP 3', 'Mark Points remembers the combined list');
+  await pg.click('[data-set=mlist][data-val="GROUP 3"]'); await wait(300);
+  ok(await pg.evaluate(() => S.grp === 'GROUP 3' && curList() === 'GROUP 3' && [...document.querySelectorAll('input[data-cell]')].every(i => grpOf(pById(i.dataset.cell.split('|')[1])) === 'GROUP 3')), 'picking a single group on Mark Points shows only that group again');
   ok(errs.length === 0, 'no page errors ' + JSON.stringify(errs));
   console.log('script calls:', calls);
   await br.close(); server.close();

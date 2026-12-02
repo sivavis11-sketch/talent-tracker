@@ -1,5 +1,5 @@
 // ================= screens in the Volt poster style: light ground, white and black cards, lime shapes, colour player cut-outs, arrow badges =================
-const S={tab:"home",date:TODAY,doms:["Daily"],grp:(()=>{try{return localStorage.getItem("tt-grp")||""}catch(_){return ""}})(),setDom:"Daily",setMode:"acts",newAct:"",newMax:"",newDom:"",
+const S={tab:"home",date:TODAY,doms:["Daily"],grp:(()=>{try{return localStorage.getItem("tt-grp")||""}catch(_){return ""}})(),mlist:(()=>{try{return localStorage.getItem("tt-mlist")||null}catch(_){return null}})(),setDom:"Daily",setMode:"acts",newAct:"",newMax:"",newDom:"",
   hdom:"Daily",htop:"This week",rdomain:"Overall",period:"All time",dlPeriod:"This month",player:null,dlp:"",notes:true,np:{name:"",group:"",dob:""},sync:null,busy:""};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -116,9 +116,9 @@ function homeView(){
 }
 
 function pointsView(){
-  const g=curGrp();
+  const g=curList();
   const sel=CFG.domains.filter(d=>S.doms.includes(d));
-  const ps=inGrp(g);
+  const ps=listPlayers(g);
   const marked=markedOn(S.date),cnt=sel.filter(counts),m=dayOf(S.date).marks;
   const rowTot=pid=>cnt.reduce((a,d)=>a+sumRow((m[d]||{})[pid]),0);
   const head=d=>acts(d).length||1;
@@ -133,7 +133,7 @@ function pointsView(){
   return `
   <div class="head">${backBtn('data-tab="home"')}${when(S.date,true,`<input type="date" id="date" value="${S.date}" max="${TODAY}" aria-label="Change date">`)}</div>
   ${title("Mark ","Points")}
-  ${cols(`${active().length?chips("Group","grp",groups(),g):""}
+  ${cols(`${active().length?chips("Group","mlist",markLists(),g):""}
   <div class="dgrid">${CFG.domains.map(d=>`<button data-dom="${esc(d)}" aria-pressed="${sel.includes(d)}">${esc(d)}${marked.includes(d)?'<span class="dot" aria-label="has points on this date"></span>':""}</button>`).join("")}</div>
   ${sel.includes("Special")?`<div class="card pad stack"><h3>Special challenges</h3>
     ${specials().map((x,i)=>`<div class="rowx" style="align-items:flex-end"><div style="flex:2"><span class="small">Challenge ${i+1}</span><input type="text" data-spname="${x.id}" placeholder="What was it?" value="${esc(x.name)}"></div>
