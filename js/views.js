@@ -1,4 +1,4 @@
-// ================= screens in the premium style: warm light ground, soft white cards, black hero cards with a lime glow, colour player cut-outs =================
+// ================= screens: Volt colours (light grey ground, white and black cards, lime shapes) with the premium controls, colour player cut-outs =================
 const S={tab:"home",date:TODAY,doms:["Daily"],grp:(()=>{try{return localStorage.getItem("tt-grp")||""}catch(_){return ""}})(),mlist:(()=>{try{return localStorage.getItem("tt-mlist")||null}catch(_){return null}})(),setDom:"Daily",setMode:"acts",newAct:"",newMax:"",newDom:"",
   hdom:"Daily",htop:"This week",rdomain:"Overall",period:"All time",dlPeriod:"This month",player:null,dlp:"",notes:true,np:{name:"",group:"",dob:""},sync:null,busy:"",
   pmode:(()=>{try{return localStorage.getItem("tt-pmode")==="teams"?"teams":"players"}catch(_){return "players"}})(),
@@ -104,7 +104,7 @@ function homeView(){
   </div>
   ${active().length?chips("","grp",groups(),g):noPlayers()}
   ${cols(`<div class="vhero">
-    <span class="glow"></span>
+    <span class="blob"></span>
     ${star?`<img src="${cutImg(star)}" alt="">`:""}
     <div class="copy"><h2>Mark <mark>today's</mark> points</h2><p>${marked.length} of ${CFG.domains.length} domains done today.${open.length&&open.length<=3?" "+esc(open.join(" and "))+" still open.":""}</p></div>
     ${domPts.map(([x,v],k)=>`<span class="tag t${k}">${ARROWI}${esc(x)} <b class="num">${v}</b></span>`).join("")}
@@ -112,7 +112,7 @@ function homeView(){
     <button class="go" data-go="points">Open Mark Points<i>${NEXTI}</i></button>
   </div>
   <div class="pair">
-    <div class="card mk" style="--p:${pct}%"><span class="k">Marked today</span><b class="num">${pct}<small>%</small></b><span class="s">${touched.size} of ${n} players</span></div>
+    <div class="card dark mk"><span class="blob"></span><span class="k">Marked today</span><b class="num">${pct}<small>%</small></b><span class="s">${touched.size} of ${n} players</span></div>
     ${star&&tops[0]?`<button class="card topc" data-player="${esc(star.id)}" aria-label="Top in ${esc(g)}: ${esc(star.name)}, ${tops[0].s} points"><i class="arr">${ARROWI}</i><span class="k">Top in group</span><img src="${cutImg(star)}" alt=""><span class="who"><span>${esc(firstName(star.name))}</span><b class="num">${tops[0].s}</b></span></button>`:`<div class="card topc"><span class="k">Top in group</span><span class="who"><span class="small">Save points to see the leader</span></span></div>`}
   </div>
   ${installRow()}`,`${chips("","hdom",CFG.domains,d)}
@@ -345,8 +345,8 @@ function downloadsView(){
   ${title("Down","loads",`<img class="ball" src="${BALL_IMG}" alt="">`)}
   ${chips("Period","dlPeriod",PERIODS,S.dlPeriod,x=>PSHORT[x])}
   <div class="dtiles">
-    <button class="tile wide" data-pdf="card" aria-label="Download report card PDF${dp?" for "+esc(dp.name):""}" ${ps.length&&!S.busy?"":"disabled"}>
-      <span class="glow"></span>${dp?`<img src="${cutImg(dp)}" alt="">`:""}
+    <button class="tile wide lime" data-pdf="card" aria-label="Download report card PDF${dp?" for "+esc(dp.name):""}" ${ps.length&&!S.busy?"":"disabled"}>
+      ${dp?`<img src="${cutImg(dp)}" alt="">`:""}
       <span class="sub">One PDF per player</span>
       <span class="big">Player<br><em>report cards</em></span>
       <span class="dl">${S.busy==="card"?"…":DLI("#C6F432")}</span>
@@ -390,7 +390,7 @@ function reportView(){
   return `
   <div class="head">${backBtn('data-act="back"')}<button class="gbtn sm" data-pdf="card" data-pid="${esc(p.id)}" ${S.busy?"disabled":""}>${S.busy==="card"?"Making PDF…":"PDF report"}</button></div>
   ${cols(`<div class="hero">
-    <span class="glow"></span><img src="${cutImg(p)}" alt="">
+    <span class="slab"></span><img src="${cutImg(p)}" alt="">
     ${dial(c.ahead,118,c.ahead+"%","ahead",`Ahead of ${c.ahead}% of ${c.g}`)}
     <div class="hl"><div class="cap">Report card</div>
     <div class="name">${first?esc(first)+"<br>":""}<em>${esc(sur)}</em></div>
