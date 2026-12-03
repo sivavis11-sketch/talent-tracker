@@ -25,8 +25,8 @@ const cutImg=p=>`img/p-${cutFor(p)}.webp`;
 
 // ---------- shared pieces ----------
 const TABS=[["home","Home"],["points","Mark points"],["teams","Teams"],["rank","Leaderboard"],["downloads","Downloads"],["setup","Challenges"]];
-// the app's logo: Siva's own logo goes here when it arrives
-const LOGO="icons/icon-192.png";
+// the app's logo (Siva's growth arrow, 3 Dec)
+const LOGO="icons/logo.png";
 const logo=()=>`<img class="logo" src="${LOGO}" alt="Talent Tracker">`;
 const navBtns=()=>`<span class="nlogo">${logo()}</span>`+TABS.map(([t,l])=>`<button data-tab="${t}" aria-label="${l}" title="${l}" aria-current="${t===S.tab&&S.player==null?"page":"false"}">${NAVI[t]}</button>`).join("");
 const when=(date,sm,input)=>{const d=new Date(date+"T00:00");

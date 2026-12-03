@@ -2,12 +2,12 @@
 // (so a new version shows on the next open) and kept in the cache only for when there
 // is no signal. Fonts and PDF libraries never change, so they come from the cache.
 // Calls to the Google Apps Script are never cached.
-const VERSION = "tt-v17";
+const VERSION = "tt-v18";
 const SHELL = ["./", "index.html", "app.css", "manifest.webmanifest",
   "js/icons.js", "js/core.js", "js/views.js", "js/store.js", "js/actions.js",
   "img/p-stand.webp", "img/p-dribble.webp", "img/p-juggle.webp", "img/p-celebrate.webp", "img/p-header.webp", "img/p-kick.webp",
   "img/pdf-stand.png", "img/pdf-kick.png", "img/ball.webp",
-  "icons/icon-192.png", "icons/favicon.png"];
+  "icons/icon-192.png", "icons/favicon.png", "icons/logo.png"];
 const RUNTIME = /^https:\/\/(fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net)\//;
 
 self.addEventListener("install", e => {
