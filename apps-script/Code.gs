@@ -174,6 +174,11 @@ function writePointsView_(ss, date, day) {
       var r = marks[dom][pid] || {};
       Object.keys(r).forEach(function (aid) {
         var a = byId[aid] || { name: aid, max: null };
+        // team points given to each member are stored as "T~teamId~activityId": show them as "Team <name> · <activity>"
+        if (aid.indexOf('T~') === 0) {
+          var bits = aid.split('~'), t = (cfg.teams || []).filter(function (x) { return x.id === bits[1]; })[0], ta = byId[bits[2]];
+          a = { name: 'Team ' + (t ? t.name : '') + ' · ' + (ta && ta.name ? ta.name : 'points'), max: ta ? ta.max : null };
+        }
         var p = names[pid] || {};
         rows.push(["'" + date, dom, a.name || aid, a.max == null ? '' : a.max, pid, p.name || '', p.group || '', Number(r[aid]) || 0]);
       });

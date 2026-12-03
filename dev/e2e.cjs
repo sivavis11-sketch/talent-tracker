@@ -242,6 +242,80 @@ const LIBS = { 'jspdf.umd.min.js': 'jspdf/dist/jspdf.umd.min.js', 'jspdf.plugin.
   ok(await pg.evaluate(() => curList()) === 'GROUP 2 + GROUP 3', 'Mark Points remembers the combined list');
   await pg.click('[data-set=mlist][data-val="GROUP 3"]'); await wait(300);
   ok(await pg.evaluate(() => S.grp === 'GROUP 3' && curList() === 'GROUP 3' && [...document.querySelectorAll('input[data-cell]')].every(i => grpOf(pById(i.dataset.cell.split('|')[1])) === 'GROUP 3')), 'picking a single group on Mark Points shows only that group again');
+  // teams: morning teams are made, named and filled on the Teams screen; a player is in one team per session
+  await pg.evaluate(() => { S.grp = 'GROUP 2'; S.mlist = null; render(); });
+  await pg.click('nav.tabs [data-tab=teams]'); await wait(300);
+  await pg.click('[data-set=sess][data-val=Morning]'); await wait(200);
+  await pg.click('button.dashed[data-act=newteam]'); await wait(300);
+  await pg.fill('#tname', 'Falcons'); await pg.press('#tname', 'Tab'); await wait(200);
+  const g2 = await pg.evaluate(() => inGrp('GROUP 2').map(p => p.id));
+  for (const id of g2.slice(0, 2)) { await pg.click(`[data-tadd="${id}"]`); await wait(200); }
+  await pg.fill('#tq', 'zzz-nobody'); await wait(100);
+  ok(await pg.evaluate(() => !document.querySelector('#tcands [data-tadd]') && document.activeElement.id === 'tq'), 'searching players to add keeps typing in the search box');
+  await pg.fill('#tq', ''); await wait(100);
+  await shot('10-team-edit');
+  await pg.click('[data-act=teamback]'); await wait(200);
+  await pg.click('button.dashed[data-act=newteam]'); await wait(300);
+  await pg.fill('#tname', 'Tigers'); await pg.press('#tname', 'Tab'); await wait(200);
+  await pg.click(`[data-tadd="${g2[2]}"]`); await wait(200);
+  await pg.click(`[data-tadd="${g2[1]}"]`); await wait(200);   // already in Falcons: moves
+  await pg.click('[data-act=teamback]'); await wait(200);
+  const tm = await pg.evaluate(() => { const f = CFG.teams.find(t => t.name === 'Falcons'), t = CFG.teams.find(t => t.name === 'Tigers');
+    return { n: teamsIn('Morning').length, f: f && f.members, t: t && t.members, cards: document.querySelectorAll('.tcard[data-team]').length }; });
+  ok(tm.n === 2 && tm.cards === 2 && tm.f.length === 1 && tm.f[0] === g2[0] && tm.t.length === 2 && tm.t.includes(g2[1]) && tm.t.includes(g2[2]),
+    'teams can be made, named and filled, and adding a player from another morning team moves them ' + JSON.stringify(tm));
+  await shot('10-teams');
+  // team points: a team's points go to every player in it, separate from (and on top of) individual points
+  await pg.click('nav.tabs [data-tab=points]'); await wait(300);
+  await pg.click('[data-set=pmode][data-val=teams]'); await wait(300);
+  await pg.evaluate(() => { S.doms = ['Daily', 'Special']; render(); }); await wait(200);
+  const tig = await pg.evaluate(() => CFG.teams.find(t => t.name === 'Tigers').id), fal = await pg.evaluate(() => CFG.teams.find(t => t.name === 'Falcons').id);
+  const before = await pg.evaluate(ids => ids.map(id => overall(id, range('All time'))), g2);
+  await pg.fill(`input[data-tcell^="Daily|${tig}|"]`, '7'); await wait(150);
+  await pg.fill('[data-spname]', 'Relay race'); await pg.press('[data-spname]', 'Tab'); await wait(300);
+  await pg.fill(`input[data-tcell^="Special|${tig}|"]`, '5'); await wait(200);
+  const tp = await pg.evaluate(([ids, b, tig]) => { const after = ids.map(id => overall(id, range('All time'))), d = dayOf(TODAY);
+    return { gain: after.map((v, i) => v - b[i]), each: document.querySelector(`[data-tte="${tig}"]`).textContent, panel: document.querySelector('#tpanel .big b').textContent,
+      teamSp: spOf(d, teamList('Morning')).map(s => s.name), groupSp: spOf(d, 'GROUP 2').map(s => s.name), score: teamScore(tig, 'Overall', range('All time')) }; }, [g2, before, tig]);
+  ok(tp.gain[0] === 0 && tp.gain[1] === 12 && tp.gain[2] === 12 && tp.each === '+12' && tp.panel === '+12' && tp.score === 12,
+    'a team point goes to every player in that team as their own points, and nobody else ' + JSON.stringify(tp));
+  ok(tp.teamSp.includes('Relay race') && !tp.groupSp.includes('Relay race'), 'team special challenges belong to the session\'s teams, not to a group\'s own list ' + JSON.stringify(tp));
+  await pg.evaluate(() => { const c = document.querySelector('input[data-tcell]'); c.focus(); }); await wait(100);
+  await shot('11-team-points');
+  await pg.setViewportSize({ width: 1366, height: 900 }); await wait(300); await shot('9-desktop-team-points'); await pg.setViewportSize({ width: 390, height: 844 });
+  await pg.click('[data-set=pmode][data-val=players]'); await wait(300);
+  await pg.evaluate(() => { S.doms = ['Daily']; render(); }); await wait(200);
+  const cellSel = `input[data-cell^="Daily|${g2[1]}|"]`, was = await pg.evaluate(s => document.querySelector(s).value, cellSel);
+  await pg.fill(cellSel, String((+was || 0) + 3)); await wait(200);
+  const ind = await pg.evaluate(([id, tig]) => { const r = dayOf(TODAY).marks.Daily[id]; return { team: r[tkey(tig, 'pts')], tot: document.querySelector(`[data-tt="${id}"]`).textContent }; }, [g2[1], tig]);
+  ok(ind.team === 7, 'individual points on the same player stay separate from the team points ' + JSON.stringify(ind));
+  // removing a player from the team changes later team marking, never what they already got
+  await pg.click(`nav.tabs [data-tab=teams]`); await wait(200);
+  await pg.click(`.tcard[data-team="${tig}"]`); await wait(200);
+  await pg.click(`[data-tdel="${g2[2]}"]`); await wait(200);
+  ok(await pg.evaluate(([id, tig]) => dayOf(TODAY).marks.Daily[id][tkey(tig, 'pts')] === 7 && !CFG.teams.find(t => t.id === tig).members.includes(id), [g2[2], tig]), 'taking a player out of a team keeps the team points they already got');
+  await shot('10-team-edit');
+  await pg.click('[data-act=teamback]'); await wait(200);
+  // team leaderboard
+  await pg.click('nav.tabs [data-tab=rank]'); await wait(200);
+  await pg.click('[data-set=rmode][data-val=teams]'); await wait(300);
+  const tl = await pg.evaluate(() => ({ top: document.querySelector('.tpod .who b').textContent, pts: document.querySelector('.tpod .score b').textContent, rows: [...document.querySelectorAll('.ranks .row .nm .ell')].map(e => e.textContent) }));
+  ok(tl.top === 'Tigers' && tl.pts === '12' && tl.rows.join() === 'Falcons', 'the team leaderboard ranks morning teams by their team points ' + JSON.stringify(tl));
+  await shot('12-team-rank');
+  await pg.setViewportSize({ width: 1366, height: 900 }); await wait(300); await shot('9-desktop-team-rank');
+  await pg.click('nav.tabs [data-tab=teams]'); await wait(300); await shot('9-desktop-teams');
+  await pg.click('nav.tabs [data-tab=home]'); await wait(300); await shot('9-desktop-home-teams');
+  await pg.setViewportSize({ width: 390, height: 844 }); await wait(200);
+  await pg.click('[data-set=rmode][data-val=players]').catch(() => {});
+  // team rankings PDF and the day sheet name the team columns
+  const tpdf = await pg.evaluate(async () => { const a = await buildPdf('teams'), b = await buildPdf('days');
+    const txt = d => d.output().replace(/\s+/g, ' '); return { file: a.file, teams: /Tigers/.test(txt(a.doc)) && /Falcons/.test(txt(a.doc)), team: /Team/.test(txt(b.doc)) }; });
+  ok(tpdf.file === 'Team rankings.pdf' && tpdf.teams && tpdf.team, 'Downloads has a team rankings PDF and day sheets show team points ' + JSON.stringify(tpdf));
+  // teams and team points reach the sheet
+  await pg.evaluate(() => flushAll()); await wait(2500);
+  const tback = call({ action: "all", key: KEY }).data;
+  ok((tback.config.teams || []).length === 2 && !!(tback.days[await pg.evaluate(() => TODAY)].team || {}).Daily, 'teams and team points are saved to the sheet ' + JSON.stringify({ teams: (tback.config.teams || []).map(t => t.name) }));
+  ok(await pg.evaluate(() => { const i = document.querySelector('.nlogo img, .hello .logo'); return !!i && i.complete && i.naturalWidth > 100 && /logo\.png$/.test(i.src); }), 'the app shows Siva\'s logo');
   ok(errs.length === 0, 'no page errors ' + JSON.stringify(errs));
   console.log('script calls:', calls);
   await br.close(); server.close();
