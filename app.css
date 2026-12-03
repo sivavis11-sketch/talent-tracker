@@ -56,7 +56,6 @@ label.when{cursor:pointer}
 .back svg{width:19px;height:19px}
 .title{position:relative;min-height:52px;display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding-right:0}
 .title h1{margin:0;font-size:32px;font-weight:800;letter-spacing:-1.2px;line-height:1.15}
-.ball{width:62px;height:62px;margin-top:-10px;filter:drop-shadow(0 8px 10px rgba(0,0,0,.16))}
 .pill{display:inline-block;font-size:12px;font-weight:700;background:var(--card);box-shadow:var(--sh);border-radius:999px;padding:8px 14px}
 .pill.sm{font-size:10.5px;padding:2px 8px;background:var(--lime-t);box-shadow:none;color:#3E5A00}
 
@@ -464,3 +463,4 @@ nav.tabs .nav{max-width:408px;width:100%;height:66px;border-radius:24px;padding:
 .dom .tr i{box-shadow:inset -10px 0 0 var(--lime)}
 .tbars .dom .tr i.l{background:var(--lime)}
 @media (min-width:1000px){.cols.report .hero>img{height:330px}.cols.rank .pod.first img{height:420px}}
+.title .logo{width:54px;height:54px;border-radius:17px;margin-top:-8px}
