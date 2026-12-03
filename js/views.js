@@ -1,6 +1,9 @@
-// ================= screens in the Volt poster style: light ground, white and black cards, lime shapes, colour player cut-outs, arrow badges =================
+// ================= screens in the premium style: warm light ground, soft white cards, black hero cards with a lime glow, colour player cut-outs =================
 const S={tab:"home",date:TODAY,doms:["Daily"],grp:(()=>{try{return localStorage.getItem("tt-grp")||""}catch(_){return ""}})(),mlist:(()=>{try{return localStorage.getItem("tt-mlist")||null}catch(_){return null}})(),setDom:"Daily",setMode:"acts",newAct:"",newMax:"",newDom:"",
-  hdom:"Daily",htop:"This week",rdomain:"Overall",period:"All time",dlPeriod:"This month",player:null,dlp:"",notes:true,np:{name:"",group:"",dob:""},sync:null,busy:""};
+  hdom:"Daily",htop:"This week",rdomain:"Overall",period:"All time",dlPeriod:"This month",player:null,dlp:"",notes:true,np:{name:"",group:"",dob:""},sync:null,busy:"",
+  pmode:(()=>{try{return localStorage.getItem("tt-pmode")==="teams"?"teams":"players"}catch(_){return "players"}})(),
+  sess:(()=>{try{return localStorage.getItem("tt-sess")==="Evening"?"Evening":"Morning"}catch(_){return "Morning"}})(),
+  team:null,tq:"",tfocus:null,rmode:"players",delArm:null};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 // big "points saved" sign after Save day: a lime tick on success, a clock when kept offline, red on failure
@@ -21,13 +24,19 @@ const cutFor=p=>{const set=/^f/i.test(p.gender||"")?["celebrate","kick"]:["stand
 const cutImg=p=>`img/p-${cutFor(p)}.webp`;
 
 // ---------- shared pieces ----------
-const TABS=[["home","Home"],["points","Mark points"],["setup","Challenges"],["rank","Leaderboard"],["downloads","Downloads"]];
-const navBtns=()=>TABS.map(([t,l])=>`<button data-tab="${t}" aria-label="${l}" title="${l}" aria-current="${t===S.tab&&S.player==null?"page":"false"}">${NAVI[t]}</button>`).join("");
+const TABS=[["home","Home"],["points","Mark points"],["teams","Teams"],["rank","Leaderboard"],["downloads","Downloads"],["setup","Challenges"]];
+// the app's logo: Siva's own logo goes here when it arrives
+const LOGO="icons/icon-192.png";
+const logo=()=>`<img class="logo" src="${LOGO}" alt="Talent Tracker">`;
+const navBtns=()=>`<span class="nlogo">${logo()}</span>`+TABS.map(([t,l])=>`<button data-tab="${t}" aria-label="${l}" title="${l}" aria-current="${t===S.tab&&S.player==null?"page":"false"}">${NAVI[t]}</button>`).join("");
 const when=(date,sm,input)=>{const d=new Date(date+"T00:00");
   return `<${input?"label":"div"} class="when"><span class="wd">${d.toLocaleDateString("en-IN",{weekday:"short"})}</span><span class="dt">${d.getDate()} ${d.toLocaleDateString("en-IN",{month:"short"})}</span>${input?CALI:""}${input||""}</${input?"label":"div"}>`};
 const title=(a,b,side="")=>`<div class="title"><h1>${a}<span class="lm">${b}</span></h1>${side}</div>`;
 const backBtn=attr=>`<button class="back" ${attr} aria-label="Back">${BACKI}</button>`;
 const chips=(label,key,opts,cur,name=x=>x,cls="")=>`<div class="chips ${cls}">${label?`<span class="lb">${label}</span>`:""}${opts.map(o=>`<button data-set="${key}" data-val="${esc(o)}" aria-pressed="${o===cur}">${esc(name(o))}</button>`).join("")}</div>`;
+// segmented switch (Players / Teams, Morning / Evening)
+const seg=(key,opts,cur,name=x=>x,cls="")=>`<div class="seg ${cls}" role="group">${opts.map(o=>`<button data-set="${key}" data-val="${esc(o)}" aria-pressed="${o===cur}">${esc(name(o))}</button>`).join("")}</div>`;
+const tinit=t=>initials(t.name)||"T";
 const stat=(v,k,cls="")=>`<div class="card stat ${cls}"><div class="v num">${esc(v)}</div><div class="k">${k}</div></div>`;
 const noPlayers=()=>`<div class="card pad stack"><div class="rowx"><span class="ldot wait"></span><h3>Add your players</h3></div><span class="small">${LOADED.players||!CONN?"Bring in your football players from your sports app sheet, or add them by hand.":"Loading your players…"}</span>${LOADED.players||!CONN?`<button class="gbtn" data-go="setup" data-mode="players">Players</button>`:""}</div>`;
 // two columns on a computer; on a phone the wrappers vanish and everything stacks in this order
@@ -90,12 +99,12 @@ function homeView(){
   const trow=r=>`<button class="card trow" data-player="${esc(r.p.id)}" aria-label="${esc(r.p.name)}, ${ord(r.r)}, ${r.s} points"><span class="rk">${r.r}</span><img src="${cutImg(r.p)}" alt=""><span class="nm"><span class="ell">${esc(r.p.name)}</span><small>${esc(r.p.ag)}</small></span><b class="num">${r.s}</b></button>`;
   return `
   <div class="hello">
-    <div class="me"><span class="hi">Hello, Coach Siva · ${esc(fmtDate(TODAY))}</span><h1>${esc(g)} today</h1></div>
+    ${logo()}<div class="me"><span class="hi">Hello, Coach Siva · ${esc(fmtDate(TODAY))}</span><h1>${esc(g)} today</h1></div>
     <button class="rbtn" data-tab="setup" aria-label="Challenges and players">${GRIDI}</button>
   </div>
   ${active().length?chips("","grp",groups(),g):noPlayers()}
   ${cols(`<div class="vhero">
-    <span class="blob"></span>
+    <span class="glow"></span>
     ${star?`<img src="${cutImg(star)}" alt="">`:""}
     <div class="copy"><h2>Mark <mark>today's</mark> points</h2><p>${marked.length} of ${CFG.domains.length} domains done today.${open.length&&open.length<=3?" "+esc(open.join(" and "))+" still open.":""}</p></div>
     ${domPts.map(([x,v],k)=>`<span class="tag t${k}">${ARROWI}${esc(x)} <b class="num">${v}</b></span>`).join("")}
@@ -103,7 +112,7 @@ function homeView(){
     <button class="go" data-go="points">Open Mark Points<i>${NEXTI}</i></button>
   </div>
   <div class="pair">
-    <div class="card dark mk"><span class="blob"></span><span class="k">Marked today</span><b class="num">${pct}<small>%</small></b><span class="s">${touched.size} of ${n} players</span></div>
+    <div class="card mk" style="--p:${pct}%"><span class="k">Marked today</span><b class="num">${pct}<small>%</small></b><span class="s">${touched.size} of ${n} players</span></div>
     ${star&&tops[0]?`<button class="card topc" data-player="${esc(star.id)}" aria-label="Top in ${esc(g)}: ${esc(star.name)}, ${tops[0].s} points"><i class="arr">${ARROWI}</i><span class="k">Top in group</span><img src="${cutImg(star)}" alt=""><span class="who"><span>${esc(firstName(star.name))}</span><b class="num">${tops[0].s}</b></span></button>`:`<div class="card topc"><span class="k">Top in group</span><span class="who"><span class="small">Save points to see the leader</span></span></div>`}
   </div>
   ${installRow()}`,`${chips("","hdom",CFG.domains,d)}
@@ -112,10 +121,20 @@ function homeView(){
     <div class="m"><span>Avg score</span><b>${w.avg||"–"}</b></div>
   </div>
   ${chips(`Top in ${esc(shortGroup(g))}`,"htop",["This week","This month"],S.htop,x=>PSHORT[x],"sm")}
-  <div class="tops">${tops.map(trow).join("")||`<div class="card empty">Top players appear once you save points.</div>`}</div>`,"home")}`;
+  <div class="tops">${tops.map(trow).join("")||`<div class="card empty">Top players appear once you save points.</div>`}</div>
+  ${homeTeams()}`,"home")}`;
+}
+
+// Home: this month's team totals for each session that has teams
+function homeTeams(){
+  const rg=range("This month");
+  return SESSIONS.filter(s=>teamsIn(s).length).map(s=>{const r=teamRanks(s,"Overall",rg),mx=Math.max(1,...r.map(x=>x.s));
+    return `<button class="card pad tbars" data-go="teams" data-sess="${s}" aria-label="${s} teams this month"><span class="lbl2">${s} teams · this month</span>
+      ${r.slice(0,4).map((x,i)=>`<span class="dom"><span>${esc(x.t.name)}</span><span class="tr pit"><i class="${i?"":"l"}" style="width:${Math.round(x.s/mx*100)}%"></i></span><span class="num">${x.s}</span></span>`).join("")}</button>`}).join("");
 }
 
 function pointsView(){
+  if(S.pmode==="teams")return teamPointsView();
   const g=curList();
   const sel=CFG.domains.filter(d=>S.doms.includes(d));
   const ps=listPlayers(g);
@@ -133,14 +152,52 @@ function pointsView(){
   return `
   <div class="head">${backBtn('data-tab="home"')}${when(S.date,true,`<input type="date" id="date" value="${S.date}" max="${TODAY}" aria-label="Change date">`)}</div>
   ${title("Mark ","Points")}
+  ${seg("pmode",["players","teams"],S.pmode,x=>x==="players"?"Players":"Teams","dark")}
   ${cols(`${active().length?chips("Group","mlist",markLists(),g):""}
   <div class="dgrid">${CFG.domains.map(d=>`<button data-dom="${esc(d)}" aria-pressed="${sel.includes(d)}">${esc(d)}${marked.includes(d)?'<span class="dot" aria-label="has points on this date"></span>':""}</button>`).join("")}</div>
-  ${sel.includes("Special")?`<div class="card pad stack"><h3>Special challenges</h3>
+  ${spCard(sel)}`,`<div class="card sheet">${table}${sel.some(d=>acts(d).some(a=>a.max!=null))?`<div class="hint">Red box: more than the "out of" points.</div>`:""}</div>
+  <div class="savebar">${saveLine()}${sel.length&&ps.length?saveBtn():""}</div>`,"points")}`;
+}
+const saveBtn=()=>`<button class="gbtn${S.saved===S.date?" ok":""}" data-act="save" ${S.busy==="save"?"disabled":""}>${S.busy==="save"?"Saving…":S.saved===S.date?"Saved ✓":S.pmode==="teams"?"Save team points":"Save day"}</button>`;
+const dgrid=(sel,marked)=>`<div class="dgrid">${CFG.domains.map(d=>`<button data-dom="${esc(d)}" aria-pressed="${sel.includes(d)}">${esc(d)}${marked.includes(d)?'<span class="dot" aria-label="has points on this date"></span>':""}</button>`).join("")}</div>`;
+function spCard(sel){
+  return sel.includes("Special")?`<div class="card pad stack"><h3>Special challenges${S.pmode==="teams"?" for "+esc(S.sess.toLowerCase())+" teams":""}</h3>
     ${specials().map((x,i)=>`<div class="rowx" style="align-items:flex-end"><div style="flex:2"><span class="small">Challenge ${i+1}</span><input type="text" data-spname="${x.id}" placeholder="What was it?" value="${esc(x.name)}"></div>
       <div style="flex:1"><span class="small">Out of</span><input type="text" inputmode="numeric" data-spmax="${x.id}" placeholder="No limit" value="${x.max??""}"></div>
       ${specials().length>1?`<button class="x" data-delsp="${x.id}" aria-label="Remove challenge ${i+1}">✕</button>`:""}</div>`).join("")}
-    <button class="cbtn" data-act="addsp">+ Add another special challenge</button></div>`:""}`,`<div class="card sheet">${table}${sel.some(d=>acts(d).some(a=>a.max!=null))?`<div class="hint">Red box: more than the "out of" points.</div>`:""}</div>
-  <div class="savebar">${saveLine()}${sel.length&&ps.length?`<button class="gbtn${S.saved===S.date?" ok":""}" data-act="save" ${S.busy==="save"?"disabled":""}>${S.busy==="save"?"Saving…":S.saved===S.date?"Saved ✓":"Save day"}</button>`:""}</div>`,"points")}`;
+    <button class="cbtn" data-act="addsp">+ Add another special challenge</button></div>`:"";
+}
+// Mark Points for teams: one row per team of the chosen session; what is typed goes to every player in that team
+function teamPointsView(){
+  const s=S.sess,ts=teamsIn(s),sel=CFG.domains.filter(d=>S.doms.includes(d)),marked=markedOn(S.date),cnt=sel.filter(counts),tm=dayOf(S.date).team||{};
+  const each=tid=>cnt.reduce((a,d)=>a+sumRow((tm[d]||{})[tid]),0);
+  if(!ts.some(t=>t.id===S.tfocus))S.tfocus=(ts.find(t=>t.members.length)||ts[0]||{}).id||null;
+  const table=!ts.length?`<div class="empty">No ${s.toLowerCase()} teams yet. <button class="link" data-go="teams" data-sess="${s}">Make a team</button></div>`:!sel.length?`<p class="small" style="margin:0 8px 8px">Tap one or more domains above.</p>`:`
+    <div class="grid-wrap"><table class="grid teams">
+      <thead><tr><th class="nm" rowspan="2">Team</th>${sel.map(d=>`<th colspan="${acts(d).length||1}" class="grp">${esc(d)}</th>`).join("")}${cnt.length?`<th rowspan="2" style="text-align:right">Each<br>player</th>`:""}</tr>
+      <tr>${sel.map(d=>acts(d).length?acts(d).map(a=>`<th>${acts(d).length>1||d==="Special"?esc(a.name||"Special"):""}<b>${a.max==null?"pts":"/"+a.max}</b></th>`).join(""):`<th>No activities</th>`).join("")}</tr></thead>
+      <tbody>${ts.map(t=>{const n=teamMembers(t).length;return `<tr><td class="nm">${esc(t.name)}<small>${n} player${n===1?"":"s"}</small></td>${sel.map(d=>{const r=(tm[d]||{})[t.id]||{};
+        return acts(d).length?acts(d).map(a=>{const v=r[a.id]??"",over=a.max!=null&&+v>a.max;
+          return `<td><input class="box${over?" over":""}" inputmode="numeric" data-tcell="${esc(d)}|${esc(t.id)}|${esc(a.id)}" value="${esc(v)}" ${n?"":"disabled"} aria-label="${esc(t.name)} ${esc(d)} ${esc(a.name)}${a.max==null?"":" out of "+a.max}"></td>`}).join(""):`<td></td>`}).join("")}${cnt.length?`<td class="tt" data-tte="${esc(t.id)}">+${each(t.id)}</td>`:""}</tr>`}).join("")}</tbody>
+    </table></div>`;
+  return `
+  <div class="head">${backBtn('data-tab="home"')}${when(S.date,true,`<input type="date" id="date" value="${S.date}" max="${TODAY}" aria-label="Change date">`)}</div>
+  ${title("Mark ","Points")}
+  ${seg("pmode",["players","teams"],S.pmode,x=>x==="players"?"Players":"Teams","dark")}
+  ${cols(`${seg("sess",SESSIONS,s)}
+  ${dgrid(sel,marked)}
+  ${spCard(sel)}`,`<div class="card sheet">${table}</div>
+  <div class="tnote"><span class="ok">${TICKI}</span><span><b>Team points go to every player in the team</b> as their own points, so they count in leaderboards and report cards. Points you mark under Players are separate and add on top.</span></div>
+  <div id="tpanel">${teamPanel()}</div>
+  <div class="savebar">${saveLine()}${sel.length&&ts.length?saveBtn():""}</div>`,"points tpoints")}`;
+}
+// who gets the focused team's points on this date
+function teamPanel(){
+  const t=teamById(S.tfocus);if(!t)return "";
+  const tm=dayOf(S.date).team||{},e=CFG.domains.filter(d=>S.doms.includes(d)&&counts(d)).reduce((a,d)=>a+sumRow((tm[d]||{})[t.id]),0),ms=teamMembers(t);
+  return `<div class="card pad who"><span class="lbl2">${esc(t.name)} · who gets the points</span>
+    <div class="big"><b class="num">+${e}</b><span class="small">to each of ${ms.length} player${ms.length===1?"":"s"}</span></div>
+    <div class="list">${ms.map(p=>`<div class="rowx"><img class="avi" src="${cutImg(p)}" alt=""><span class="grow"><span class="ell nmx">${esc(p.name)}</span><span class="small">${esc(grpOf(p))}</span></span><span class="plus num">+${e}</span></div>`).join("")||`<p class="small">No players in this team yet.</p>`}</div></div>`;
 }
 
 function setupView(){
@@ -188,7 +245,42 @@ function playersPanel(){
   <div class="card toggle"><span class="small" style="min-width:0">Connected to your Google Sheet</span><button class="cbtn mini" data-act="disconnect">Change</button></div>`,`<div class="card list" style="padding:4px 0;border-radius:24px">${all.map(p=>`<div class="rowx"><span class="av" style="width:34px;height:34px;font-size:12px">${esc(initials(p.name))}</span><span class="grow"><span class="ell" style="color:var(--text);font-weight:600">${esc(p.name)}</span><span class="small">${esc([p.group,p.ag,p.adm?"#"+p.adm:""].filter(Boolean).join(" · "))}</span></span>${p.active===false?'<span class="small">Inactive</span>':`<button class="sw" data-hide="${esc(p.id)}" aria-pressed="${!p.hidden}" aria-label="Show ${esc(p.name)} in the app">${!p.hidden?"On":"Off"}</button>`}</div>`).join("")||`<div class="empty">${LOADED.players||!CONN?"No players yet.":"Loading…"}</div>`}</div>`,"setup")}`;
 }
 
+function teamsView(){
+  if(S.team&&teamById(S.team))return teamEditView();
+  S.team=null;const s=S.sess,ts=teamsIn(s),rg=range("This month"),out=active().filter(p=>!teamOf(p.id,s)).length;
+  const card=(t,i)=>{const n=teamMembers(t).length;return `<button class="card tcard" data-team="${esc(t.id)}" aria-label="${esc(t.name)}, ${n} players"><span class="tav t${i%3}">${esc(tinit(t))}</span><span class="grow"><b class="ell">${esc(t.name)}</b><small>${n} player${n===1?"":"s"}</small></span><span class="tp"><b class="num">${teamScore(t.id,"Overall",rg)}</b><small>pts this month</small></span></button>`};
+  return `
+  ${title("Te","ams",`<button class="rbtn plus" data-act="newteam" aria-label="New ${s.toLowerCase()} team">${PLUSI}</button>`)}
+  ${seg("sess",SESSIONS,s)}
+  ${cols(`<div class="tlist">${ts.map(card).join("")}</div>
+  <button class="dashed" data-act="newteam">+ New ${s.toLowerCase()} team</button>
+  ${active().length?`<p class="small" style="text-align:center;margin:0">${out?`${out} player${out===1?"":"s"} not in a ${s.toLowerCase()} team yet`:`Every player is in a ${s.toLowerCase()} team`}</p>`:""}`,
+  `<div class="card pad stack"><h3>How team points work</h3><span class="small">Make teams for the morning and the evening session. On Mark Points, switch to <b>Teams</b> and type a team's points: every player in that team gets them as their own points. Individual points under <b>Players</b> stay separate and add on top.</span>
+  <button class="gbtn" data-go="points" data-pmode="teams">Mark team points</button></div>
+  ${ts.length?`<div class="card pad tbars"><span class="lbl2">${s} teams · this month</span>${teamRanks(s,"Overall",rg).map((x,i)=>`<span class="dom"><span>${esc(x.t.name)}</span><span class="tr pit"><i class="${i?"":"l"}" style="width:${Math.round(x.s/Math.max(1,...teamRanks(s,"Overall",rg).map(y=>y.s))*100)}%"></i></span><span class="num">${x.s}</span></span>`).join("")}</div>`:""}`,"teams")}
+  ${saveLine()}`;
+}
+function teamEditView(){
+  const t=teamById(S.team),ms=teamMembers(t);
+  return `
+  <div class="head">${backBtn('data-act="teamback"')}<span class="pill">${esc(t.s)}</span></div>
+  ${cols(`<label class="card field"><span class="lbl2">Team name</span><input type="text" id="tname" value="${esc(t.name)}" maxlength="40" placeholder="Team name"></label>
+  <div class="lbl2" style="padding:0 4px">In this team · ${ms.length}</div>
+  <div class="card list">${ms.map(p=>`<div class="rowx"><img class="avi" src="${cutImg(p)}" alt=""><span class="grow"><span class="ell nmx">${esc(p.name)}</span><span class="small">${esc([grpOf(p),p.ag].join(" · "))}</span></span><button class="minus" data-tdel="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">−</button></div>`).join("")||`<div class="empty">No players yet. Add them from the list.</div>`}</div>
+  <button class="cbtn danger" data-act="delteam">${S.delArm===t.id?"Tap again to delete "+esc(t.name):"Delete team"}</button>`,
+  `<div class="lbl2" style="padding:0 4px">Add players</div>
+  <input type="text" id="tq" placeholder="Search players" value="${esc(S.tq)}" autocomplete="off">
+  <div class="card list" id="tcands">${teamCands(t)}</div>
+  <button class="gbtn wide" data-act="teamback">Done</button>`,"tedit")}
+  ${saveLine()}`;
+}
+function teamCands(t){
+  const q=S.tq.trim().toLowerCase(),ps=active().filter(p=>!t.members.includes(p.id)&&(!q||p.name.toLowerCase().includes(q)||grpOf(p).toLowerCase().includes(q)));
+  return ps.map(p=>{const o=teamOf(p.id,t.s);return `<div class="rowx"><img class="avi" src="${cutImg(p)}" alt=""><span class="grow"><span class="ell nmx">${esc(p.name)}</span><span class="small">${esc(grpOf(p))}${o?` · <span class="pill sm">in ${esc(o.name)}</span>`:""}</span></span><button class="addp" data-tadd="${esc(p.id)}" aria-label="Add ${esc(p.name)}">+</button></div>`}).join("")||`<div class="empty">${q?"No players match.":"Every player is in this team."}</div>`;
+}
+
 function rankView(){
+  if(S.rmode==="teams")return teamRankView();
   const g=curGrp(),rg=range(S.period),list=rankList(S.rdomain,g,rg);
   // Tied players share the No. 1 poster and the 2nd and 3rd cards. Only players with points go on the podium;
   // anyone a crowded tie can't fit (more than 3) moves down to the rows so nobody is hidden.
@@ -219,6 +311,7 @@ function rankView(){
     </div>`};
   return `
   ${title("Leader","board")}
+  ${seg("rmode",["players","teams"],S.rmode,x=>x==="players"?"Players":"Teams","dark")}
   ${chips("","grp",groups(),g)}
   ${chips("","period",PERIODS,S.period,x=>PSHORT[x],"sm")}
   ${cols(list.length?`<div class="podium">
@@ -228,26 +321,46 @@ function rankView(){
   <div class="filters" aria-label="Domain">${["Overall",...domainsWithData()].map(x=>`<button data-set="rdomain" data-val="${esc(x)}" aria-pressed="${x===S.rdomain}">${esc(x)}</button>`).join("")}</div>`,"rank")}`;
 }
 
+function teamRankView(){
+  const s=S.sess,rg=range(S.period),list=teamRanks(s,S.rdomain,rg),top=list[0]&&list[0].s>0?list.filter(x=>x.r===1):[];
+  const face=t=>{const m=teamMembers(t)[0];return m?`<img src="${cutImg(m)}" alt="">`:""};
+  return `
+  ${title("Leader","board")}
+  ${seg("rmode",["players","teams"],S.rmode,x=>x==="players"?"Players":"Teams","dark")}
+  ${seg("sess",SESSIONS,s)}
+  ${chips("","period",PERIODS,S.period,x=>PSHORT[x],"sm")}
+  ${cols(!list.length?`<div class="card empty">No ${s.toLowerCase()} teams yet. <button class="link" data-go="teams" data-sess="${s}">Make a team</button></div>`:top.length?`<button class="pod first tpod" data-team="${esc(top[0].t.id)}" aria-label="No. 1 ${esc(s)} team: ${esc(top.map(x=>x.t.name).join(" and "))}, ${top[0].s} points">
+    <span class="slab"></span>${face(top[0].t)}
+    <span class="who"><small>${top.length>1?"Joint No. 1":"No. 1"} ${esc(s.toLowerCase())} team</small><b>${top.map(x=>esc(x.t.name)).join("<br>")}</b></span>
+    <span class="score"><sup>pts</sup><b class="num">${top[0].s}</b>${top.length>1?"<i>each</i>":""}</span></button>`:`<div class="card empty">No team points for this period yet.</div>`,
+  `<div class="ranks">${list.filter(x=>!top.includes(x)).map(x=>`<button class="card row" data-team="${esc(x.t.id)}"><span class="n">${x.r}</span><span class="nm"><span class="ell">${esc(x.t.name)}</span><small>${teamMembers(x.t).length} player${teamMembers(x.t).length===1?"":"s"}</small></span><span class="s num">${x.s}</span></button>`).join("")}</div>
+  <div class="filters" aria-label="Domain">${["Overall",...domainsWithData()].map(x=>`<button data-set="rdomain" data-val="${esc(x)}" aria-pressed="${x===S.rdomain}">${esc(x)}</button>`).join("")}</div>
+  <p class="small" style="margin:0">Team totals count each team point once. Every player in the team also gets those points on the player leaderboard.</p>`,"rank")}`;
+}
+
 function downloadsView(){
   const ps=active();if(!S.dlp&&ps[0])S.dlp=ps[0].id;const dp=pById(S.dlp);
-  const tile=(n,t,kind)=>`<button class="tile card" data-pdf="${kind}" aria-label="Download ${t.replace("<br>"," ")} PDF" ${S.busy?"disabled":""}><span class="no">${n}</span><span class="t">${t}</span><span class="dl">${S.busy===kind?"…":DLI("#C6F432")}</span></button>`;
+  const dlrow=(kind,t,sub,ic)=>`<button class="dlr" data-pdf="${kind}" aria-label="Download ${t} PDF" ${S.busy?"disabled":""}><span class="ic">${ic}</span><span class="grow"><b>${t}</b><small>${sub}</small></span><span class="dl">${S.busy===kind?"…":DLI("#C6F432")}</span></button>`;
   return `
   ${title("Down","loads",`<img class="ball" src="${BALL_IMG}" alt="">`)}
   ${chips("Period","dlPeriod",PERIODS,S.dlPeriod,x=>PSHORT[x])}
   <div class="dtiles">
-    <button class="tile wide lime" data-pdf="card" aria-label="Download report card PDF${dp?" for "+esc(dp.name):""}" ${ps.length&&!S.busy?"":"disabled"}>
-      ${dp?`<img src="${cutImg(dp)}" alt="">`:""}
+    <button class="tile wide" data-pdf="card" aria-label="Download report card PDF${dp?" for "+esc(dp.name):""}" ${ps.length&&!S.busy?"":"disabled"}>
+      <span class="glow"></span>${dp?`<img src="${cutImg(dp)}" alt="">`:""}
       <span class="sub">One PDF per player</span>
-      <span class="big">PLAYER<br>REPORT CARDS</span>
+      <span class="big">Player<br><em>report cards</em></span>
       <span class="dl">${S.busy==="card"?"…":DLI("#C6F432")}</span>
     </button>
     <div class="card pad stack pick">
       <select id="dlplayer" aria-label="Player for the report card">${ps.map(p=>`<option value="${esc(p.id)}" ${S.dlp===p.id?"selected":""}>${esc(p.name)} · ${esc(p.ag)}</option>`).join("")||"<option>No players yet</option>"}</select>
       <button class="cbtn" data-act="preview" ${ps.length?"":"disabled"}>Preview report card</button>
     </div>
-    ${tile("01","Group<br>rankings","overall")}
-    ${tile("02","Domain<br>ranking","domains")}
-    ${tile("03","Day<br>sheets","days")}
+  </div>
+  <div class="card dlist">
+    ${dlrow("overall","Group rankings","Every group, ranked",RANKI)}
+    ${dlrow("teams","Team rankings","Morning and evening teams",TEAMI)}
+    ${dlrow("domains","Domain ranking","Who leads each domain",LISTI)}
+    ${dlrow("days","Day sheets","Points by date",CALI2)}
   </div>
   <div class="card toggle"><span>Include coach notes</span><button class="sw" data-act="note" aria-pressed="${S.notes}">${S.notes?"On":"Off"}</button></div>`;
 }
@@ -277,11 +390,11 @@ function reportView(){
   return `
   <div class="head">${backBtn('data-act="back"')}<button class="gbtn sm" data-pdf="card" data-pid="${esc(p.id)}" ${S.busy?"disabled":""}>${S.busy==="card"?"Making PDF…":"PDF report"}</button></div>
   ${cols(`<div class="hero">
-    <span class="slab"></span><img src="${cutImg(p)}" alt="">
+    <span class="glow"></span><img src="${cutImg(p)}" alt="">
     ${dial(c.ahead,118,c.ahead+"%","ahead",`Ahead of ${c.ahead}% of ${c.g}`)}
-    <div class="cap">Report card</div>
+    <div class="hl"><div class="cap">Report card</div>
     <div class="name">${first?esc(first)+"<br>":""}<em>${esc(sur)}</em></div>
-    <div class="tags"><span>${c.oGrp?"#"+c.oGrp+" in ":""}${esc(c.g)}</span><span>${esc(p.ag)}</span></div>
+    <div class="tags"><span>${c.oGrp?"#"+c.oGrp+" in ":""}${esc(c.g)}</span><span>${esc(p.ag)}</span>${playerTeams(p.id).map(t=>`<span class="lt">${esc(t.name)}</span>`).join("")}</div></div>
   </div>
   <div class="tiles three">
     ${stat(String(c.total),"Total pts","lime")}
@@ -305,7 +418,7 @@ function reportView(){
 function render(){
   const v=!CONN||S.tab==="connect"?"connect":S.player!=null?"report":S.tab;document.body.dataset.v=v;
   const g=$(".grid-wrap"),gx=g?g.scrollLeft:0,same=render.v===v,sy=scrollY;render.v=v;
-  $("#view").innerHTML=({connect:connectView,home:homeView,points:pointsView,setup:setupView,rank:rankView,downloads:downloadsView,report:reportView}[v])();
+  $("#view").innerHTML=({connect:connectView,home:homeView,points:pointsView,teams:teamsView,setup:setupView,rank:rankView,downloads:downloadsView,report:reportView}[v])();
   $("#tabs").innerHTML=navBtns();document.querySelector("nav.tabs").style.display=v==="connect"?"none":"";
   if(same){const g2=$(".grid-wrap");if(g2)g2.scrollLeft=gx;if(scrollY!==sy)scrollTo(0,sy)}
   showSave();

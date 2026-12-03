@@ -20,7 +20,8 @@ const DEFAULT_CFG={
     Crossbar:[{id:"pts",name:"Points",max:null}],
     "Foot tennis":[{id:"pts",name:"Points",max:null}],
     Special:[]
-  }
+  },
+  teams:[]   // {id,name,s:"Morning"|"Evening",members:[playerId]}
 };
 let CFG=clone(DEFAULT_CFG);
 let PLAYERS=[];          // {id,name,adm,group,gender,dob,active,source,ag}
@@ -56,6 +57,39 @@ const listGroups=L=>COMBOS.find(c=>comboName(c)===L)||[L];
 const listPlayers=L=>{const gs=listGroups(L);return active().filter(p=>gs.includes(grpOf(p)))};
 // the list on Mark Points: a remembered combined list while it still exists, otherwise the shared group
 function curList(){return S.mlist&&markLists().includes(S.mlist)?S.mlist:curGrp()}
+// the list whose special challenges Mark Points shows: the session's teams in team mode, otherwise the group list
+const spList=()=>S.pmode==="teams"?teamList(S.sess):curList();
+
+// ---------- teams: morning and evening sessions each have their own teams ----------
+// A team point goes to every player in the team as that player's own points. It is stored twice on the day:
+// day.team[domain][teamId][actId] is what was typed for the team, and each member gets it in day.marks under the
+// activity id "T~teamId~actId", next to (never instead of) their individual points, so every total, rank, report
+// and PDF counts it without knowing about teams. Members are copied when the team's points are typed, so changing
+// a team later never rewrites past days.
+const SESSIONS=["Morning","Evening"];
+const teamsIn=s=>(CFG.teams||[]).filter(t=>t.s===s).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+const teamById=id=>(CFG.teams||[]).find(t=>t.id===id);
+const teamMembers=t=>(t?t.members:[]).map(pById).filter(p=>p&&p.active!==false&&!p.hidden).sort((a,b)=>a.name.localeCompare(b.name));
+const teamOf=(pid,s)=>(CFG.teams||[]).find(t=>t.s===s&&t.members.includes(pid));
+const playerTeams=pid=>(CFG.teams||[]).filter(t=>t.members.includes(pid));
+const TKEY="T~",tkey=(tid,aid)=>TKEY+tid+"~"+aid;
+const isTeamKey=k=>String(k).startsWith(TKEY);
+const teamList=s=>"Teams · "+s;   // the "list" a session's team challenges belong to
+function applyTeam(date,dom,tid){
+  const d=dayOf(date),vals=((d.team||{})[dom]||{})[tid]||{},m=(d.marks[dom]=d.marks[dom]||{}),pre=TKEY+tid+"~";
+  Object.keys(m).forEach(pid=>{const r=m[pid]||{};Object.keys(r).forEach(k=>{if(k.startsWith(pre))delete r[k]});if(!Object.keys(r).length)delete m[pid]});
+  teamMembers(teamById(tid)).forEach(p=>Object.entries(vals).forEach(([aid,v])=>{(m[p.id]=m[p.id]||{})[pre+aid]=v}));
+  if(!Object.keys(m).length)delete d.marks[dom];
+}
+// team score: what was typed for the team (once, not once per player)
+function teamScore(tid,dom,rg){let s=0;
+  for(const [date,dd] of Object.entries(DAYS)){if(!inR(date,rg))continue;
+    Object.entries(dd.team||{}).forEach(([d,byT])=>{if(dom==="Overall"?counts(d):d===dom)s+=sumRow((byT||{})[tid])})}
+  return s}
+function teamRanks(s,dom,rg){
+  const arr=teamsIn(s).map(t=>({t,s:teamScore(t.id,dom,rg)})).sort((a,b)=>b.s-a.s||a.t.name.localeCompare(b.t.name));
+  let r=0,prev=null;arr.forEach(x=>{if(x.s!==prev){r++;prev=x.s}x.r=r});return arr;
+}
 
 // ---------- day sheets ----------
 const dayOf=date=>(DAYS[date]=DAYS[date]||{date,marks:{},specials:[]});
@@ -65,7 +99,7 @@ const dayOf=date=>(DAYS[date]=DAYS[date]||{date,marks:{},specials:[]});
 // A combined list has its own challenges; each of its groups also shows them, since those players took part.
 const spFor=(s,L)=>!!s.g&&(s.g===L||(listGroups(L).length===1&&listGroups(s.g).includes(L)));
 const spOf=(day,g)=>{const all=day.specials||[],own=all.filter(s=>spFor(s,g));return own.length?own:all.filter(s=>!s.g)};
-function specials(date=S.date,g=curList()){
+function specials(date=S.date,g=spList()){
   const d=dayOf(date);d.specials=d.specials||[];
   if(!d.specials.some(s=>spFor(s,g))){
     // first time this group opens the date: copy any shared challenges under new ids for this group only,
@@ -121,4 +155,7 @@ function jugBest(pid,rg){
 const domainsWithData=()=>{const s=new Set(CFG.domains);Object.values(index()).forEach(m=>Object.keys(m).forEach(d=>s.add(d)));return [...s]};
 
 // a day as stored: no blank, unused special rows; no timestamp (for comparing)
-function normDay(x){const d=clone(x||{});delete d.updatedAt;d.marks=d.marks||{};d.specials=(d.specials||[]).filter(s=>s.name||Object.values(d.marks.Special||{}).some(r=>r&&r[s.id]!=null));return d}
+function normDay(x){const d=clone(x||{});delete d.updatedAt;d.marks=d.marks||{};const ts=(d.team||{}).Special||{};
+  d.specials=(d.specials||[]).filter(s=>s.name||Object.values(d.marks.Special||{}).some(r=>r&&r[s.id]!=null)||Object.values(ts).some(r=>r&&r[s.id]!=null));
+  if(d.team){Object.keys(d.team).forEach(k=>{Object.keys(d.team[k]||{}).forEach(t=>{if(!Object.keys(d.team[k][t]||{}).length)delete d.team[k][t]});if(!Object.keys(d.team[k]||{}).length)delete d.team[k]});if(!Object.keys(d.team).length)delete d.team}
+  return d}
