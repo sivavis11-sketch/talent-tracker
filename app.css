@@ -1,13 +1,13 @@
-/* Premium style (Siva's pick, 3 Dec): warm light ground, soft white cards with gentle shadows, black hero cards with a
-   lime glow, one lime (#C6F432) for highlights and the current tab, colour player cut-outs, segmented switches.
-   Font: Plus Jakarta Sans. */
+/* Volt colours and the Lexend font (Siva's pick, 20 Oct) with the premium controls (3 Dec): light grey ground, soft
+   white cards with gentle shadows, black hero cards with a lime glow, one lime (#C6F432) for highlights and the current
+   tab, colour player cut-outs, segmented switches. Siva asked to keep the old font and colours (3 Dec). */
 :root{
-  --bg:#F3F2EE; --card:#FFFFFF; --dark:#121212; --dark2:#1E1E1E; --pit:#F6F5F1; --line:#ECEBE6;
-  --ink:#121212; --text:#1E1E1E; --soft:#77766F; --mid:#6E6E69; --faint:#A3A29B;
-  --lime:#C6F432; --lime-t:#EEF9C9; --on-lime:#121212; --warn:#D62D20; --orange:#F08A00;
-  --sh:0 1px 2px rgba(18,18,10,.04),0 10px 28px rgba(18,18,10,.06);
-  --drop:0 18px 40px rgba(18,18,18,.22);
-  --font:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif; color-scheme:light;
+  --bg:#ECECE8; --card:#FFFFFF; --dark:#111111; --dark2:#1E1E1E; --pit:#F3F3EF; --line:#E2E2DC;
+  --ink:#111111; --text:#1E1E1E; --soft:#5C5C58; --mid:#6E6E69; --faint:#8A8A84;
+  --lime:#C6F432; --lime-t:#EEF9C9; --on-lime:#111111; --warn:#D62D20; --orange:#F08A00;
+  --sh:0 1px 2px rgba(17,17,17,.04),0 10px 28px rgba(17,17,17,.06);
+  --drop:0 14px 30px rgba(17,17,17,.16);
+  --font:"Lexend",system-ui,-apple-system,"Segoe UI",sans-serif; color-scheme:light;
 }
 *{box-sizing:border-box}
 html,body{height:100%}
@@ -61,7 +61,7 @@ label.when{cursor:pointer}
 .pill.sm{font-size:10.5px;padding:2px 8px;background:var(--lime-t);box-shadow:none;color:#3E5A00}
 
 /* segmented switches */
-.seg{display:flex;background:#E9E8E3;border-radius:16px;padding:4px;gap:4px}
+.seg{display:flex;background:#E2E2DC;border-radius:16px;padding:4px;gap:4px}
 .seg button{flex:1;border:0;background:none;height:40px;border-radius:12px;font:600 13px var(--font);color:var(--soft);cursor:pointer;padding:0 6px}
 .seg button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 2px 6px rgba(0,0,0,.07)}
 .seg.dark button[aria-pressed="true"]{background:var(--dark);color:#fff}
@@ -211,7 +211,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 9px 9px 18px;border-radius:999px}
 .sw{width:64px;height:34px;border-radius:999px;background:var(--dark);border:0;position:relative;cursor:pointer;flex:none;font:700 11px var(--font);color:var(--lime);padding:0 11px;text-align:left}
 .sw::before{content:"";position:absolute;right:4px;top:4px;width:26px;height:26px;border-radius:50%;background:var(--lime)}
-.sw[aria-pressed="false"]{background:#E9E8E3;text-align:right;color:var(--soft)}
+.sw[aria-pressed="false"]{background:#E2E2DC;text-align:right;color:var(--soft)}
 .sw[aria-pressed="false"]::before{right:auto;left:4px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.15)}
 .list .rowx{padding:11px 16px;border-top:1px solid var(--line)}
 .list .rowx:first-child{border-top:0}

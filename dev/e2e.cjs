@@ -316,6 +316,7 @@ const LIBS = { 'jspdf.umd.min.js': 'jspdf/dist/jspdf.umd.min.js', 'jspdf.plugin.
   const tback = call({ action: "all", key: KEY }).data;
   ok((tback.config.teams || []).length === 2 && !!(tback.days[await pg.evaluate(() => TODAY)].team || {}).Daily, 'teams and team points are saved to the sheet ' + JSON.stringify({ teams: (tback.config.teams || []).map(t => t.name) }));
   ok(await pg.evaluate(() => { const i = document.querySelector('.nlogo img, .hello .logo'); return !!i && i.complete && i.naturalWidth > 100 && /logo\.png$/.test(i.src); }), 'the app shows Siva\'s logo');
+  ok(await pg.evaluate(() => { const b = getComputedStyle(document.body); return /Lexend/.test(b.fontFamily) && b.backgroundColor === 'rgb(236, 236, 232)'; }), 'the app keeps Siva\'s Lexend font and light grey colour');
   ok(errs.length === 0, 'no page errors ' + JSON.stringify(errs));
   console.log('script calls:', calls);
   await br.close(); server.close();
