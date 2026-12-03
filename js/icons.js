@@ -1,5 +1,4 @@
 // ---------- icons (solid shapes; lime line icons on black cards) ----------
-const BALL_IMG="img/ball.webp";
 const LN=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const NAVI={
   home:LN('<path d="M4 11l8-6.5 8 6.5v8.5a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/>'),

@@ -71,7 +71,7 @@ function installRow(){
 function connectView(){
   if(!S.c)S.c={api:CONN?CONN.api:"",key:CONN?CONN.key:""};
   return `
-  ${title("Talent ","Tracker",`<img class="ball" src="${BALL_IMG}" alt="">`)}
+  ${title("Talent ","Tracker",logo())}
   <div class="card pad stack">
     <div class="rowx"><span class="ldot wait"></span><h3>Connect your Google Sheet</h3></div>
     <span class="small">Paste the Web app URL and key from your Talent Tracker Apps Script. The README in your talent-tracker repo shows where to find them.</span>
@@ -344,7 +344,7 @@ function downloadsView(){
   const ps=active();if(!S.dlp&&ps[0])S.dlp=ps[0].id;const dp=pById(S.dlp);
   const dlrow=(kind,t,sub,ic)=>`<button class="dlr" data-pdf="${kind}" aria-label="Download ${t} PDF" ${S.busy?"disabled":""}><span class="ic">${ic}</span><span class="grow"><b>${t}</b><small>${sub}</small></span><span class="dl">${S.busy===kind?"…":DLI("#C6F432")}</span></button>`;
   return `
-  ${title("Down","loads",`<img class="ball" src="${BALL_IMG}" alt="">`)}
+  ${title("Down","loads",logo())}
   ${seg("dlPeriod",PERIODS,S.dlPeriod,x=>PSHORT[x])}
   <div class="dtiles">
     <button class="tile wide lime" data-pdf="card" aria-label="Download report card PDF${dp?" for "+esc(dp.name):""}" ${ps.length&&!S.busy?"":"disabled"}>
