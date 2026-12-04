@@ -54,12 +54,13 @@ const LIBS = { 'jspdf.umd.min.js': 'jspdf/dist/jspdf.umd.min.js', 'jspdf.plugin.
   const ctx = await br.newContext({ viewport: { width: 390, height: 844 }, acceptDownloads: true });
   const pg = await ctx.newPage();
   const errs = []; pg.on('pageerror', e => errs.push(e.message));
-  let calls = 0, netDown = false;
+  let calls = 0, netDown = false, holdAll = null;
   await ctx.route('https://script.google.com/**', async r => {
     if (netDown) return r.abort('internetdisconnected');
     calls++;
     const req = r.request(), u = new URL(req.url());
     const out = req.method() === 'POST' ? gas.ctx.doPost({ postData: { contents: req.postData() } }) : gas.ctx.doGet({ parameter: Object.fromEntries(u.searchParams) });
+    if (holdAll && /"all"|action=all/.test(req.postData() || req.url())) await holdAll;   // answer late, with the sheet as it was when asked
     r.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: out.text });
   });
   await ctx.route('https://cdn.jsdelivr.net/**', r => { const f = Object.keys(LIBS).find(k => r.request().url().endsWith(k)); r.fulfill({ path: path.join(LIBDIR, 'node_modules', LIBS[f]), contentType: 'application/javascript' }); });
@@ -289,6 +290,25 @@ const LIBS = { 'jspdf.umd.min.js': 'jspdf/dist/jspdf.umd.min.js', 'jspdf.plugin.
   await pg.fill(cellSel, String((+was || 0) + 3)); await wait(200);
   const ind = await pg.evaluate(([id, tig]) => { const r = dayOf(TODAY).marks.Daily[id]; return { team: r[tkey(tig, 'pts')], tot: document.querySelector(`[data-tt="${id}"]`).textContent }; }, [g2[1], tig]);
   ok(ind.team === 7, 'individual points on the same player stay separate from the team points ' + JSON.stringify(ind));
+  // a refresh asked for before a change must not put the older copy of the day back (Siva lost an evening team challenge this way)
+  await pg.click('[data-set=pmode][data-val=teams]'); await wait(300);
+  await pg.evaluate(() => { S.doms = ['Daily', 'Special']; render(); }); await wait(200);
+  let release; holdAll = new Promise(r => release = r);
+  const slow = pg.evaluate(() => loadAll());
+  await wait(300);
+  await pg.fill(`input[data-tcell^="Special|${fal}|"]`, '9'); await wait(150);
+  await pg.fill('[data-spname]', 'Relay race 2'); await pg.press('[data-spname]', 'Tab'); await wait(300);
+  await pg.evaluate(() => flushAll()); await wait(1500);
+  release(); holdAll = null; await slow; await wait(300);
+  const race = await pg.evaluate(fal => { const d = dayOf(TODAY); return { v: ((d.team.Special || {})[fal] || {}), names: spOf(d, teamList('Morning')).map(s => s.name), box: document.querySelector(`input[data-tcell^="Special|${fal}|"]`).value }; }, fal);
+  ok(Object.values(race.v).includes(9) && race.names.includes('Relay race 2') && race.box === '9', 'a refresh that was already on its way does not undo team points or challenge names typed meanwhile ' + JSON.stringify(race));
+  // a team challenge whose name row went missing comes back with its points, ready to be named again
+  const healed = await pg.evaluate(() => { const d = dayOf(TODAY), ids = Object.keys(Object.values(d.team.Special)[0]); d.specials = d.specials.filter(s => !ids.includes(s.id)); render();
+    return { n: spOf(d, teamList('Morning')).filter(s => ids.includes(s.id)).length, boxes: [...document.querySelectorAll('input[data-tcell^="Special|"]')].map(i => i.value).filter(Boolean).length }; });
+  ok(healed.n === 1 && healed.boxes >= 1, 'a team challenge that lost its name row shows its points again ' + JSON.stringify(healed));
+  await pg.fill('[data-spname]', 'Relay race'); await pg.press('[data-spname]', 'Tab'); await wait(300);
+  await pg.click('[data-set=pmode][data-val=players]'); await wait(300);
+  await pg.evaluate(() => { S.doms = ['Daily']; render(); }); await wait(200);
   // removing a player from the team changes later team marking, never what they already got
   await pg.click(`nav.tabs [data-tab=teams]`); await wait(200);
   await pg.click(`.tcard[data-team="${tig}"]`); await wait(200);

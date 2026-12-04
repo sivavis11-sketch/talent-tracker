@@ -11,6 +11,8 @@ let CONN=ls.get(CONN_KEY,null);
 let OUTBOX=ls.get(OUTBOX_KEY,{});   // path -> body, newest change per path
 let saveErr=null,online=navigator.onLine!==false,draining=false;
 const dirty=new Set(),timers={};
+// when each path last changed here: a refresh that was asked for before that change must not bring back the older copy
+const touched={};
 
 async function api(action,params={},post=false){
   if(!CONN)throw {code:"not_connected"};
@@ -35,7 +37,7 @@ function connProblem(e){
 }
 
 // ---------- writes ----------
-function write(path,body){OUTBOX[path]=body;ls.set(OUTBOX_KEY,OUTBOX);showSave();return drain()}
+function write(path,body){touched[path]=Date.now();OUTBOX[path]=body;ls.set(OUTBOX_KEY,OUTBOX);showSave();return drain()}
 async function drain(){
   if(draining||!CONN)return;draining=true;
   try{
@@ -58,7 +60,7 @@ async function drain(){
   }finally{draining=false;showSave()}
   if(Object.keys(OUTBOX).length&&online&&!saveErr)return drain();
 }
-function queueDay(date,ms=1200){dirty.add(date);showSave();clearTimeout(timers[date]);timers[date]=setTimeout(()=>flushDay(date),ms)}
+function queueDay(date,ms=1200){dirty.add(date);touched["days/"+date]=Date.now();showSave();clearTimeout(timers[date]);timers[date]=setTimeout(()=>flushDay(date),ms)}
 function flushDay(date){
   clearTimeout(timers[date]);delete timers[date];
   const d=normDay(dayOf(date));d.updatedAt=new Date().toISOString();
@@ -74,21 +76,22 @@ function showSave(){const el=document.getElementById("savestate");if(!el)return;
 let pendingRender=false;
 function renderSoon(){const a=document.activeElement;if(a&&a.closest&&a.closest("#view")&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)){pendingRender=true;showSave();return}render()}
 document.addEventListener("focusout",()=>setTimeout(()=>{const a=document.activeElement;if(pendingRender&&!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))){pendingRender=false;render()}},0));
-function applyData(x){
+function applyData(x,t0=0){const fresh=k=>(touched[k]||0)>=t0&&!!touched[k],oldP=PLAYERS;
   PLAYERS=(x.players||[]).map(p=>({...p,name:String(p.name||"Player"),ag:ageGroup(p.dob)}));
-  const local=new Set([...dirty,...Object.keys(OUTBOX).filter(k=>k.startsWith("days/")).map(k=>k.slice(5))]);
+  const local=new Set([...dirty,...Object.keys(OUTBOX).filter(k=>k.startsWith("days/")).map(k=>k.slice(5)),...Object.keys(DAYS).filter(k=>fresh("days/"+k))]);
   const next={};Object.entries(x.days||{}).forEach(([k,v])=>{next[k]=local.has(k)&&DAYS[k]?DAYS[k]:v});local.forEach(k=>{if(DAYS[k])next[k]=DAYS[k]});
   if(DAYS[S.date]&&!next[S.date])next[S.date]=DAYS[S.date];DAYS=next;
-  NOTES={...(x.notes||{})};Object.keys(OUTBOX).filter(k=>k.startsWith("notes/")).forEach(k=>NOTES[k.slice(6)]=OUTBOX[k].text);
-  const cfg=OUTBOX["config/setup"]||x.config;if(cfg)CFG={...clone(DEFAULT_CFG),...clone(cfg),acts:{...clone(DEFAULT_CFG.acts),...(cfg.acts||{})}};
+  const keepNotes=NOTES;NOTES={...(x.notes||{})};Object.keys(keepNotes).filter(k=>fresh("notes/"+k)).forEach(k=>NOTES[k]=keepNotes[k]);Object.keys(OUTBOX).filter(k=>k.startsWith("notes/")).forEach(k=>NOTES[k.slice(6)]=OUTBOX[k].text);
+  const cfg=OUTBOX["config/setup"]||(fresh("config/setup")?clone(CFG):x.config);if(cfg)CFG={...clone(DEFAULT_CFG),...clone(cfg),acts:{...clone(DEFAULT_CFG.acts),...(cfg.acts||{})}};
   Object.keys(OUTBOX).filter(k=>k.startsWith("players/")).forEach(k=>{const id=k.slice(8),b=OUTBOX[k],i=PLAYERS.findIndex(p=>p.id===id),np={...b,id,ag:ageGroup(b.dob)};if(i<0)PLAYERS.push(np);else PLAYERS[i]={...PLAYERS[i],hidden:b.hidden}});
+  oldP.filter(p=>fresh("players/"+p.id)).forEach(p=>{const i=PLAYERS.findIndex(q=>q.id===p.id);if(i<0)PLAYERS.push(p);else PLAYERS[i]=p});
   SYNCINFO={at:x.syncedAt,count:PLAYERS.filter(p=>p.active!==false).length};
   LOADED.players=true;LOADED.days=true;bump();
 }
 let lastSig="";
 async function loadAll(){
-  const j=await api("all");const sig=JSON.stringify(j.data);online=true;
-  if(sig!==lastSig){lastSig=sig;applyData(j.data);ls.set(CACHE_KEY,j.data);renderSoon()}else showSave();
+  const t0=Date.now(),j=await api("all");const sig=JSON.stringify(j.data);online=true;
+  if(sig!==lastSig){lastSig=sig;applyData(j.data,t0);ls.set(CACHE_KEY,j.data);renderSoon()}else showSave();
   drain();
 }
 function startStore(){
