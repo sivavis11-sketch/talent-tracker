@@ -101,6 +101,10 @@ const spFor=(s,L)=>!!s.g&&(s.g===L||(listGroups(L).length===1&&listGroups(s.g).i
 const spOf=(day,g)=>{const all=day.specials||[],own=all.filter(s=>spFor(s,g));return own.length?own:all.filter(s=>!s.g)};
 function specials(date=S.date,g=spList()){
   const d=dayOf(date);d.specials=d.specials||[];
+  // a team challenge that has team points but lost its name row (an older copy of the day overwrote it): bring its box back
+  const ses=SESSIONS.find(x=>teamList(x)===g);
+  if(ses){const have=new Set(d.specials.map(s=>s.id)),ts=(d.team||{}).Special||{};
+    teamsIn(ses).forEach(t=>Object.keys(ts[t.id]||{}).forEach(id=>{if(!have.has(id)){have.add(id);d.specials.push({id,name:"",max:null,g})}}))}
   if(!d.specials.some(s=>spFor(s,g))){
     // first time this group opens the date: copy any shared challenges under new ids for this group only,
     // and move this group's points onto the copies, so renaming or removing one leaves other groups alone
